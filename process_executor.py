@@ -2,7 +2,10 @@
 import os
 import shlex
 import signal
+import sys
 from dataclasses import dataclass
+
+from opsh_builtins import BUILTINS, expand_alias, try_assignment
 
 # PID des processus lancés en arrière-plan et pas encore terminés
 background_pids = set()
@@ -81,7 +84,28 @@ def _apply_redirections(stage):
         os.close(fd)
 
 
-def _run_child(stage, i, pipes, background, env):
+def _run_builtin_in_shell(stage, st):
+    """Builtin seul : exécuté dans le shell (indispensable pour go et quit)."""
+    sys.stdout.flush()
+    saved_in, saved_out = os.dup(0), os.dup(1)
+    try:
+        _apply_redirections(stage)
+        return BUILTINS[stage.argv[0]](stage.argv[1:], st)
+    except OSError as e:
+        os.write(2, f"opsh: {e.filename or ''}: {e.strerror}\n".encode())
+        return 1
+    finally:
+        # On vide le tampon puis on remet le clavier et l'écran
+        try:
+            sys.stdout.flush()
+        finally:
+            os.dup2(saved_in, 0)
+            os.dup2(saved_out, 1)
+            os.close(saved_in)
+            os.close(saved_out)
+
+
+def _run_child(stage, i, pipes, background, st):
     """Code du fils : il se termine toujours ici, par exec ou _exit."""
     code = 1
     try:
@@ -98,6 +122,15 @@ def _run_child(stage, i, pipes, background, env):
             os.close(read_fd)
             os.close(write_fd)
         _apply_redirections(stage)
+        if st and stage.argv[0] in BUILTINS:
+            # Builtin dans un pipeline ou en arrière-plan : exécuté par le fils
+            try:
+                code = BUILTINS[stage.argv[0]](stage.argv[1:], st)
+            except SystemExit as e:
+                code = e.code
+            sys.stdout.flush()
+            return   # le bloc finally appelle os._exit(code)
+        env = st.env if st else os.environ
         try:
             os.execvpe(stage.argv[0], stage.argv, env)
         except FileNotFoundError:
@@ -121,8 +154,18 @@ def run_line(line, st=None):
         return 2
     if not stages:
         return 0
-    env = st.env if st else os.environ
+    if st:
+        single = len(stages) == 1 and not background
+        first = stages[0]
+        if (single and not first.stdin_file and not first.stdout_file
+                and try_assignment(first.argv, st)):
+            return 0
+        for stage in stages:
+            stage.argv = expand_alias(stage.argv, st)
+        if single and first.argv and first.argv[0] in BUILTINS:
+            return _run_builtin_in_shell(first, st)
 
+    sys.stdout.flush()   # évite que le fils réaffiche le tampon du père
     pipes = [os.pipe() for _ in range(len(stages) - 1)]
     # Le shell ignore Ctrl+C pendant qu'il lance et attend les commandes
     old_sigint = signal.signal(signal.SIGINT, signal.SIG_IGN)
@@ -131,7 +174,7 @@ def run_line(line, st=None):
         for i, stage in enumerate(stages):
             pid = os.fork()
             if pid == 0:
-                _run_child(stage, i, pipes, background, env)
+                _run_child(stage, i, pipes, background, st)
             pids.append(pid)
         # Le père doit fermer les pipes, sinon la fin de fichier n'arrive pas
         for read_fd, write_fd in pipes:
