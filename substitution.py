@@ -12,8 +12,6 @@ class ShellFeatures:
         self.history_file = Path.home() / ".opsh_history"
         self.rc_file = Path.home() / ".opshrc"
 
-    # 1. Substitution des commandes $(...) et `...`
-
     def run_subcommand(self, command):
 
         if self.execute_line is not None:
@@ -35,7 +33,6 @@ class ShellFeatures:
 
     def substitute(self, text):
 
-        # Remplacer $(commande)
         pattern = r"\$\((.*?)\)"
 
         def replace(match):
@@ -44,7 +41,7 @@ class ShellFeatures:
 
         text = re.sub(pattern, replace, text)
 
-        # Remplacer `commande`
+        
         pattern = r"`([^`]*)`"
 
         def replace_backticks(match):
@@ -54,8 +51,6 @@ class ShellFeatures:
         text = re.sub(pattern, replace_backticks, text)
 
         return text
-
-    # 2. Expansion des variables
 
     def expand_variables(self, text, last_status=0,
                          last_background_pid=""):
@@ -92,7 +87,6 @@ class ShellFeatures:
 
         return text
 
-    # 3. Chargement du fichier .opshrc
 
     def load_opshrc(self):
 
@@ -109,8 +103,6 @@ class ShellFeatures:
 
                     if self.execute_line:
                         self.execute_line(command)
-
-    # 4. Historique des commandes
 
     def load_history(self):
 
@@ -150,8 +142,6 @@ class ShellFeatures:
 
             print(f"{i}  {command}")
 
-    # 5. Complétion automatique avec TAB
-
     def setup_completion(self, commands=None):
 
         commands = commands or [
@@ -169,7 +159,6 @@ class ShellFeatures:
                 if command.startswith(text)
             ]
 
-            # Complétion des fichiers
             if "/" in text or text.startswith("."):
 
                 options = [
@@ -186,7 +175,6 @@ class ShellFeatures:
 
         readline.parse_and_bind("tab: complete")
 
-    # Initialisation et fermeture
 
     def startup(self):
 
