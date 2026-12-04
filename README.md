@@ -1,43 +1,90 @@
-# Pipshell-opsh-shell
-import subprocess
-import shlex
+# opsh : mini-shell en Python
 
-def main():
-    print("Bienvenue dans opsh !")
+Projet 2 de Systèmes d'Exploitation (UIR/ESIN).
+`opsh` est un interpréteur de commandes écrit en Python : il lit une commande,
+la lance, et supporte builtins renommés, alias, variables, redirections,
+pipes, arrière-plan et signaux.
 
-    while True:
-        try:
-            # 1. Afficher le prompt et lire la commande
-            line = input("opsh> ")
+## Prérequis
 
-            # 2. Ignorer les lignes vides
-            if not line.strip():
-                continue
+- Python 3 (testé sous Ubuntu)
+- Aucune bibliothèque externe
 
-            # 3. Quitter le programme
-            if line.strip() in ["exit", "quit"]:
-                print("Au revoir !")
-                break
+## Lancer le shell
 
-            # 4. Découper la commande avec notre opérateur ->
-            commands = line.split("->")
+    git clone https://github.com/LoicOuoba/Pipshell-opsh-shell.git
+    cd Pipshell-opsh-shell
+    python3 opsh.py
 
-            # 5. Exécuter les commandes simples
-            if len(commands) > 1:
-                print("Les pipes seront implementes dans l'etape 3.")
-                continue
+Le prompt `opsh>` apparaît. Pour quitter : `quit`.
 
-            args = shlex.split(commands[0])
+## Commandes
 
-            if args:
-                subprocess.run(args)
+### Builtins
 
-        except KeyboardInterrupt:
-            print()
-        except EOFError:
-            print("\nAu revoir !")
-            break
+| bash | opsh | rôle |
+|------|------|------|
+| cd | go | changer de dossier |
+| exit | quit | quitter le shell |
+| pwd | path | afficher le dossier courant |
+| echo | say | afficher du texte |
+| help | info | afficher l'aide |
+| history | past | afficher l'historique |
+| (pipe) | -> | relier deux commandes |
 
-if __name__ == "__main__":
-    main()
-    
+Autres builtins : `osinfo`, `export`, `unset`, `env`, `alias`, `unalias`.
+
+### Alias
+
+| bash | opsh |
+|------|------|
+| ls | list |
+| cat | show |
+| cp | copy |
+| mv | move |
+| rm | del |
+| mkdir | newdir |
+| touch | newfile |
+
+## Fonctionnalités
+
+- Redirections : `>`, `>>`, `<`
+- Pipes : `commande1 -> commande2`
+- Arrière-plan : `commande &` (signaux SIGINT et SIGCHLD gérés)
+- Variables : `$VAR`, `${VAR}`, `export`, `$?`, `$!`
+- Substitution de commandes : `$(...)` et backticks
+- Fichier de configuration `.opshrc`
+- Historique et complétion
+- Mode script : `python3 opsh.py script.opsh` (if / for / while)
+
+## Exemples
+
+    opsh> list
+    opsh> go ..
+    opsh> path
+    opsh> say hello > f.txt
+    opsh> show f.txt
+    opsh> show f.txt -> wc -l
+    opsh> sleep 10 &
+    opsh> NOM=Ali
+    opsh> say salut $NOM
+    opsh> alias ll='ls -l'
+    opsh> osinfo
+    Systèmes d'Exploitation -- UIR/ESIN
+
+## Organisation du code
+
+- `opsh.py` : boucle principale (REPL), découpage par `->`, exécution
+- `opsh_builtins.py` : builtins, variables, alias (`ShellState`, `expand_vars`, `expand_alias`)
+
+## Répartition du travail
+
+- Boucle REPL : (Amina KHABA)
+- Exécution, redirections, signaux : (Jean-Marie Fabrice YAMEOGO)
+- Builtins, alias, variables : (Loic Anael OUOBA)
+- Substitution, historique, scripts : (Zineb JAZIRI)
+
+## Pourquoi `go` (cd) est un builtin
+
+Un processus fils ne peut pas changer le dossier courant de son parent.
+`go` doit donc être exécuté par le shell lui-même (sans fork).
