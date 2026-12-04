@@ -1,5 +1,6 @@
-import subprocess
-import shlex
+from opsh_builtins import ShellState, expand_vars
+from process_executor import run_line, install_signal_handlers
+
 
 
 def execute_command(line):
@@ -84,13 +85,20 @@ def execute_command(line):
 
 
 def main():
+ Boucle-REPL
     """Boucle principale REPL."""
 
     print("Bienvenue dans OPSH !")
 
+    print("Bienvenue dans opsh !")
+    st = ShellState()
+    install_signal_handlers()
+ main
+
     while True:
         try:
             line = input("opsh> ")
+Boucle-REPL
 
             # Ignorer les lignes vides
             if not line.strip():
@@ -108,6 +116,14 @@ def main():
             print("\nInterruption : nouvelle commande.")
 
         except EOFError:
+
+            if not line.strip():
+                continue
+            st.last_status = run_line(expand_vars(line, st), st)
+        except KeyboardInterrupt:      # Ctrl+C au prompt
+            print()
+        except EOFError:               # Ctrl+D
+ main
             print("\nAu revoir !")
             break
 
